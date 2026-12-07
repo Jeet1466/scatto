@@ -36,3 +36,11 @@ Browser snapshots are private local job artifacts and are excluded from the GitH
 Completed videos can be regenerated from the Library using the saved capture. The new export can use a different duration, format, opening or closing title, brand color, or watermark. Scatto keeps the original video and saves the result as a separate job. Snapshot-based videos can be lengthened or shortened. Older screen recordings are limited by the length of the saved footage.
 
 Verified through the dashboard with a 9-second vertical MP4 at 1080 × 1920. The test confirmed the original file was unchanged, the new job skipped recording, and another browser session could not access the source.
+
+## Checkpoint 4
+
+Scatto has a compact, flat studio layout with white light mode and black dark mode. The theme preference persists per browser. The URL and Start action are above the workspace, recording has a focused view, and the setup panel groups optional duration and branding controls under one disclosure. Background library retries remain silent.
+
+The [documentation index](docs/README.md) links the product guide, production setup, architecture, testing, and operations runbook. LAN sharing is optional. This PC was returned to localhost-only mode, and its .env remains excluded from Git.
+
+Verified the default setup fits 1280 × 720, mobile layout has no horizontal overflow, theme selection persists, and collapsed settings remain in form submissions. Local and LAN jobs API checks passed before LAN serving was turned off.

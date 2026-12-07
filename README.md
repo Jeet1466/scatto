@@ -2,6 +2,8 @@
 
 Scatto is a single-machine studio that turns an HTTP(S) web app and a short production brief into a narrated 1080p MP4. The dashboard runs on Next.js 15. Prisma stores job state in SQLite, and a local Node worker records, narrates, and renders each job in order.
 
+See the [documentation index](docs/README.md) for the product guide, production setup, architecture, testing, and operations.
+
 ## Start locally
 
 Install Node.js 22, Python 3.10–3.13, and FFmpeg with FFprobe. Put both FFmpeg executables on PATH. Run these two commands from the project directory:
@@ -13,13 +15,13 @@ npm run dev
 
 In Windows PowerShell 5, run the first line as `cmd /c "npm install && npm run setup"` and the second as `npm.cmd run dev`. Setup creates `.env`, pushes the SQLite schema, installs Chromium, and prepares a local Python environment. Add `GEMINI_API_KEY` to `.env` before starting the app. Open [Scatto on localhost](http://127.0.0.1:3000).
 
-Use a [Gemini project with billing disabled](https://ai.google.dev/gemini-api/docs/pricing). Scatto caps each job at eight model requests and defaults to Gemini 3.5 Flash-Lite. Google retired Gemini 2.5 Flash on December 1, 2026 and routes the old endpoint to its replacement. Set GEMINI_MODEL=gemini-2.5-flash to explicitly use that endpoint. See the [Gemini deprecation notice](https://aistudio.google.com/docs/deprecations#gemini-2.5-flash-models). Free-quota exhaustion appears as a job failure. Edge TTS needs internet access and the first use of faster-whisper downloads its model. Review [Remotion’s license](https://www.remotion.dev/docs/license/faq) for your use case. The local workflow costs $0 when you qualify for its free license and use Gemini’s free tier.
+Use a [Gemini project with billing disabled](https://ai.google.dev/gemini-api/docs/pricing). Scatto defaults to Gemini 3.5 Flash-Lite. Google retired Gemini 2.5 Flash on December 1, 2026 and routes the old endpoint to its replacement. Set GEMINI_MODEL=gemini-2.5-flash to explicitly use that endpoint. See the [Gemini deprecation notice](https://aistudio.google.com/docs/deprecations#gemini-2.5-flash-models). Free-quota exhaustion appears as a job failure. Edge TTS needs internet access and the first use of faster-whisper downloads its model. Review [Remotion’s license](https://www.remotion.dev/docs/license/faq) for your use case. The local workflow costs $0 when you qualify for its free license and use Gemini’s free tier.
 
 ## Create a video
 
 1. Enter the URL and describe the screens and features to show. Select a style and optionally add a brand color, logo, watermark corner, and title-card text.
 2. For **Automated Login**, enter a same-origin sign-in URL with an email and password form. Credentials are encrypted using AES-256-GCM and cleared from the job after sign-in or failure. For **Sign in inside Scatto**, click the embedded browser to focus fields, sign in, then click **Done signing in**. The worker records after sign-in with the saved Playwright storage state.
-3. Generate the video and follow its progress. Play or download the MP4 from the dashboard. Completed files also appear in `public/outputs/<jobId>.mp4`.
+3. Generate the video and follow its progress. Play or download the MP4 from the dashboard. Completed files are stored privately at `.clipflow/<jobId>/video.mp4`.
 
 The recording agent works best on a demo account with clear accessible labels and same-origin navigation. It fills common text fields and selects with Faker.js and does not autonomously submit forms. Put real side-effecting workflows behind demo-only controls and use accounts and apps you are authorized to record. Visible labels and the video brief go to Gemini. Narration text goes to Edge TTS. Job inputs, recordings, and storage states are private local working files under `.clipflow` and `prisma`. Scatto binds to localhost by default. If you want to remove a saved session, delete the job’s `storageState.json` after completion.
 
@@ -29,7 +31,7 @@ To reuse a finished capture, open the video from **Library** and choose **Regene
 
 ## Verification
 
-Run `npx tsc --noEmit` and `npm run build`. FFmpeg trims each browser segment and freezes its final frame when narration runs longer than the action. Faster-whisper estimates word boundaries from the generated audio, and Remotion renders word highlighting against the same audio timeline. Word timing accuracy depends on the local model.
+Run `npx tsc --noEmit` and `npm run build`. FFmpeg prepares footage and audio for the export. Guided walkthroughs use real browser snapshots with edited timing. Faster-whisper estimates word boundaries from the generated audio, and Remotion renders word highlighting against the same audio timeline. Word timing accuracy depends on the local model.
 
 To use an installed Chrome or Chromium, set CHROMIUM_EXECUTABLE to its absolute executable path before setup. Setup will install only the Playwright recording helper.
 

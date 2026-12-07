@@ -9,9 +9,12 @@ function requestOrigin(request: Request) {
   if (!host) return null;
   try {
     const configured = process.env.SCATTO_ORIGIN ? new URL(process.env.SCATTO_ORIGIN) : null;
-    if (configured) return configured.host === host && ["http:", "https:"].includes(configured.protocol) ? configured : null;
+    if (configured?.host === host && ["http:", "https:"].includes(configured.protocol)) return configured;
     const candidate = new URL("http://" + host);
-    return candidate.host === host && localHosts.has(candidate.hostname) ? candidate : null;
+    if (candidate.host !== host || !localHosts.has(candidate.hostname)) return null;
+    // Local aliases are allowed on the same HTTP listener in LAN mode.
+    if (configured && (configured.protocol !== "http:" || (candidate.port || "80") !== (process.env.SCATTO_PORT || configured.port || "80"))) return null;
+    return candidate;
   } catch { return null; }
 }
 

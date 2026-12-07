@@ -107,6 +107,7 @@ export function BrowserPanel({ id, onInputPending }: { id: string; onInputPendin
   }
 
   return <div className="browser-panel">
+    <div className="browser-chrome" aria-hidden="true"><span /><span /><span /></div>
     <div ref={view} className="browser-screen" tabIndex={0} aria-label="Interactive browser. Click inside to type."
       onClick={click} onKeyDown={key}
       onPaste={event => { event.preventDefault(); send({ type: "text", text: event.clipboardData.getData("text").slice(0, 1000) }); }}>
