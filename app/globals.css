@@ -138,3 +138,9 @@ legend { margin-bottom: 7px; }
   .library-drawer, .library-drawer::backdrop { transition: none; }
 }
 .library-close { margin-left: auto; }
+.regenerate-dialog { width: min(540px, calc(100vw - 24px)); max-height: 90dvh; overflow-y: auto; }
+.regenerate-dialog::backdrop { background: #14112670; }
+.regenerate-actions, .export-actions { display: flex; gap: 10px; align-items: center; }
+.regenerate-actions .primary, .export-actions .primary { flex: 1; }
+.remove-watermark { display: flex; gap: 8px; align-items: center; }
+.remove-watermark input[type=checkbox] { width: auto; margin: 0; }

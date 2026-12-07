@@ -30,3 +30,9 @@ Guided walkthroughs now use real PNGs from the recording browser for each edited
 This checkpoint also includes isolated browser sessions and two concurrent jobs, the right-side Library and title-based downloads, cancellation and in-page sign-in, improved recording button transitions, and a gentler voiceover with duration-aware script revision. Older jobs remain accessible through their existing export path.
 
 Browser snapshots are private local job artifacts and are excluded from the GitHub backup.
+
+## Checkpoint 3
+
+Completed videos can be regenerated from the Library using the saved capture. The new export can use a different duration, format, opening or closing title, brand color, or watermark. Scatto keeps the original video and saves the result as a separate job. Snapshot-based videos can be lengthened or shortened. Older screen recordings are limited by the length of the saved footage.
+
+Verified through the dashboard with a 9-second vertical MP4 at 1080 × 1920. The test confirmed the original file was unchanged, the new job skipped recording, and another browser session could not access the source.

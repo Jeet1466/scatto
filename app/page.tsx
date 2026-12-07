@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { ArrowDownToLine, Film, LoaderCircle, Play, Plus, Trash2, X } from "lucide-react";
 import { ACTIVE_JOB_STATUSES, DELETABLE_JOB_STATUSES, GUIDED_RECORDING_STATUS, GUIDED_STYLE, VIDEO_FORMATS, type VideoFormat } from "../lib/video";
+import { RegenerateDialog } from "./regenerate-dialog";
 import { BrowserPanel } from "./browser-panel";
 
 type Job = { id: string; url: string; intro?: string; style: string; format?: VideoFormat; status: string; createdAt: string; error?: string };
@@ -21,6 +22,7 @@ export default function Dashboard() {
   const [actionBusy, setActionBusy] = useState("");
   const [transition, setTransition] = useState<{ id: string; status: string; message: string } | null>(null);
   const [inputPending, setInputPending] = useState(false);
+  const [regenerating, setRegenerating] = useState("");
   const [deleting, setDeleting] = useState("");
   const [error, setError] = useState("");
   const [pollError, setPollError] = useState("");
@@ -105,6 +107,15 @@ export default function Dashboard() {
     finally { setActionBusy(""); }
   }
 
+  async function regenerate(form: FormData) {
+    const response = await fetch("/api/jobs/" + regenerating + "/regenerate", { method: "POST", body: form });
+    const job = await response.json().catch(() => null);
+    if (!response.ok || !job) throw new Error(job?.error || "Could not start regeneration.");
+    setJobs(previous => [job, ...previous.filter(item => item.id !== job.id)]);
+    setSelected(job.id);
+    setRegenerating("");
+  }
+
   async function deleteVideo(job: Job) {
     if (!window.confirm("Delete “" + titleOf(job) + "” and its local files?")) return;
     setDeleting(job.id);
@@ -131,6 +142,7 @@ export default function Dashboard() {
   }
 
   return <>
+    {regenerating && <RegenerateDialog id={regenerating} onClose={() => setRegenerating("")} onSubmit={regenerate} />}
     <header className="shell-header"><div className="shell topbar">
       <a href="/" className="brand"><span className="brand-mark"><Play size={16} fill="currentColor" /></span>Scatto</a>
       <div className="studio-nav">
@@ -195,7 +207,10 @@ export default function Dashboard() {
           {current?.status === "Completed" && current.id !== deleting && <div className="preview" style={{ aspectRatio: format.width + " / " + format.height, maxWidth: format.height > format.width ? 320 : undefined }}><video key={current.id} controls playsInline preload="metadata" src={video} /></div>}
           <div className="action">
             {active && !interactive && <button className="quiet-button" disabled={Boolean(actionBusy)} onClick={() => act("cancel")}>Cancel video</button>}
-            {current?.status === "Completed" && <a className="primary" href={video + "?download=1"}><ArrowDownToLine size={17} /> Download MP4</a>}
+            {current?.status === "Completed" && <div className="export-actions">
+              <a className="primary" href={video + "?download=1"}><ArrowDownToLine size={17} /> Download MP4</a>
+              <button type="button" className="quiet-button" onClick={() => setRegenerating(current.id)}>Regenerate</button>
+            </div>}
             {current?.status === "Failed" && <p className="error" role="alert">{current.error}</p>}
             {!current && <p className="muted">Your video will appear here.</p>}
           </div>

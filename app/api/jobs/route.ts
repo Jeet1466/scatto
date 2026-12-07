@@ -6,6 +6,7 @@ import { join } from "node:path";
 import { db } from "../../../lib/db";
 import { seal } from "../../../lib/crypto";
 import { working } from "../../../lib/paths";
+import { readWatermark, WATERMARK_CORNERS } from "../../../lib/watermark";
 import { wakeWorker } from "../../../lib/queue";
 import { GUIDED_STYLE, ACTIVE_JOB_STATUSES, isVideoFormat } from "../../../lib/video";
 
@@ -53,27 +54,21 @@ export async function POST(request: Request) {
   const outro = field("outro");
   const guided = style === GUIDED_STYLE;
   if (!["Feature Walkthrough", "Marketing Promo", GUIDED_STYLE].includes(style) || description.length > 2500 || (!guided && !description)) return bad("Choose a style and enter up to 2,500 characters of description or narration.");
-  if (!/^#[0-9a-f]{6}$/i.test(color) || !["top-left","top-right","bottom-left","bottom-right"].includes(corner) || intro.length > 120 || outro.length > 120) return bad("Check your brand color, corner, and title cards.");
+  if (!/^#[0-9a-f]{6}$/i.test(color) || !WATERMARK_CORNERS.includes(corner) || intro.length > 120 || outro.length > 120) return bad("Check your brand color, corner, and title cards.");
   if (!["none","auto","manual"].includes(auth)) return bad("Choose an authentication mode.");
   const email = field("email");
   const password = form.get("password");
   if (auth === "auto" && (!email || email.length > 320 || typeof password !== "string" || !password || password.length > 1024)) return bad("Provide login email and password.");
   if (!guided && !process.env.GEMINI_API_KEY) return bad("Set GEMINI_API_KEY in .env and restart Scatto.");
   const id = randomUUID();
-  const upload = form.get("logo");
-  let logo: string | null = null;
-  let bytes: Buffer | null = null;
-  if (upload instanceof File && upload.size) {
-    if (upload.size > 2_000_000) return bad("Choose a PNG or SVG under 2 MB.");
-    bytes = Buffer.from(await upload.arrayBuffer());
-    if (bytes.subarray(0, 8).equals(Buffer.from([137,80,78,71,13,10,26,10]))) logo = "logo.png";
-    else if (/^\s*(?:<\?xml[^?]*\?>\s*)?<svg(?:\s|>)/i.test(bytes.toString()) && !/<(?:script|foreignObject|!DOCTYPE)\b/i.test(bytes.toString())) logo = "logo.svg";
-    else return bad("Choose a valid PNG or SVG.");
-  }
+  let watermark;
+  try { watermark = await readWatermark(form.get("logo")); }
+  catch (error) { return bad((error as Error).message); }
+  const logo = watermark?.name ?? null;
   const dir = working(id);
   await mkdir(dir, { recursive: true, mode: 0o700 });
   if (targetSeconds !== undefined) await writeFile(join(dir, "settings.json"), JSON.stringify({ targetSeconds }));
-  if (logo && bytes) await writeFile(join(dir, logo), bytes);
+  if (watermark) await writeFile(join(dir, watermark.name), watermark.bytes);
   const job = await db.job.create({
     data: { id, owner: scope.owner, url: url.href, style, format, description, color, corner, auth, intro, outro, logo,
       credentials: auth === "auto" ? seal({ email, password }) : null },

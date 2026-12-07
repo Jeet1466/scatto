@@ -25,6 +25,8 @@ The recording agent works best on a demo account with clear accessible labels an
 
 Select **Record my steps** to capture interactions and the visible state of the page in the embedded browser. Scatto uses real browser snapshots with edited timing and animates the cursor and transitions without repeating actions on the live app. The recording can run for up to five minutes. A target duration controls the edited MP4. Older jobs and AI capture still use a saved browser recording. Snapshots preserve the visible app, including loaded fonts and images. Continuous motion between snapshots is represented by the edited transitions. Use demo data for private records and transactions.
 
+To reuse a finished capture, open the video from **Library** and choose **Regenerate**. Change the format, target duration, title, closing title, color, or watermark, then start the new export. The original stays in the library. Snapshot-based videos can be lengthened or shortened. Older screen recordings can be shortened within the saved footage. Scatto reuses the saved voiceover and can refit it when a new duration is set and Gemini is configured.
+
 ## Verification
 
 Run `npx tsc --noEmit` and `npm run build`. FFmpeg trims each browser segment and freezes its final frame when narration runs longer than the action. Faster-whisper estimates word boundaries from the generated audio, and Remotion renders word highlighting against the same audio timeline. Word timing accuracy depends on the local model.
