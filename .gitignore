@@ -1,0 +1,10 @@
+node_modules/
+.next/
+.env
+.venv/
+.clipflow/
+prisma/*.db*
+public/outputs/
+*.tsbuildinfo
+__pycache__/
+next-env.d.ts
