@@ -10,7 +10,7 @@ function position(element: HTMLElement, event: { clientX: number; clientY: numbe
   return { x: (event.clientX - bounds.left) / bounds.width, y: (event.clientY - bounds.top) / bounds.height };
 }
 
-export function BrowserPanel({ id }: { id: string }) {
+export function BrowserPanel({ id, onInputPending }: { id: string; onInputPending?: (pending: boolean) => void }) {
   const endpoint = "/api/jobs/" + id + "/browser";
   const [frame, setFrame] = useState("");
   const [error, setError] = useState("");
@@ -43,12 +43,13 @@ export function BrowserPanel({ id }: { id: string }) {
     }
     void refresh();
     return () => { scope.abort(); clearTimeout(timer); if (url) URL.revokeObjectURL(url); };
-  }, [endpoint]);
+  }, [endpoint, onInputPending]);
 
   const send = useCallback((action: Action) => {
     const signal = controller.current?.signal;
     if (!signal || signal.aborted) return;
     pending.current++;
+    onInputPending?.(true);
     chain.current = chain.current.then(async () => {
       for (let attempt = 0; !signal.aborted && attempt < 20; attempt++) {
         const response = await fetch(endpoint, { method: "POST", body: JSON.stringify(action), signal });
@@ -57,8 +58,11 @@ export function BrowserPanel({ id }: { id: string }) {
         await new Promise(resolve => setTimeout(resolve, 100));
       }
       if (!signal.aborted) throw new Error("Browser is busy. Try the last action again.");
-    }).catch(problem => { if (!signal.aborted) setError(problem.message); }).finally(() => { pending.current--; });
-  }, [endpoint]);
+    }).catch(problem => { if (!signal.aborted) setError(problem.message); }).finally(() => {
+      pending.current--;
+      if (!signal.aborted && !pending.current) onInputPending?.(false);
+    });
+  }, [endpoint, onInputPending]);
 
   useEffect(() => {
     const screen = view.current;

@@ -1,4 +1,5 @@
 import { AbsoluteFill, Audio, Img, Sequence, interpolate, spring, staticFile, useCurrentFrame, useVideoConfig } from "remotion";
+import { RecreatedBrowser } from "./RecreatedBrowser";
 import { FPS, HEIGHT, TITLE_FRAMES, WIDTH, browserWindowWidth, type VideoProps, type VideoStep } from "../lib/video";
 
 function Card({ title, color, host }: { title: string; color: string; host: string }) {
@@ -13,28 +14,26 @@ function Card({ title, color, host }: { title: string; color: string; host: stri
   </AbsoluteFill>;
 }
 
-function Scene({ step, index, color, host, title }: { step: VideoStep; index: number; color: string; host: string; title: string }) {
+function Scene({ step, index, color, host, title, closing }: { step: VideoStep; index: number; color: string; host: string; title: string; closing?: string }) {
   const frame = useCurrentFrame();
   const { width, height } = useVideoConfig();
   const tall = height > width;
   const time = frame * 1000 / FPS;
-  const current = step.highlights?.findLast(item => time >= item.atMs && time - item.atMs < 1450);
-  const box = current?.box ?? (time < 1450 ? step.boundingBox : null);
-  const emphasis = box ? interpolate(time - (current?.atMs ?? 0), [0, 120, 900, 1450], [.4, 1, .85, 0], { extrapolateLeft: "clamp", extrapolateRight: "clamp" }) : 0;
+  const current = step.highlights?.findLast(item => time >= item.atMs && time < (item.untilMs ?? item.atMs + 400));
+  const box = current?.box ?? (time < 150 ? step.boundingBox : null);
+  const emphasis = box ? interpolate(time - (current?.atMs ?? 0), [0, 100], [.65, 1], { extrapolateRight: "clamp" }) : 0;
   const windowWidth = browserWindowWidth(width, height);
   const windowHeight = windowWidth * HEIGHT / WIDTH;
   const windowTop = tall ? height * .25 : height * .13;
-  const sourceFrame = step.visualFrames
-    ? Math.round((step.sourceFrames - 1) * Math.min(1, frame / Math.max(1, step.visualFrames - 1)))
-    : Math.min(frame, step.sourceFrames - 1);
-  const frameFile = String(sourceFrame).padStart(5, "0");
+  const sourceFrame = Math.round(frame * (step.sourceFrames - 1) / Math.max(1, step.frames - 1));
+  const frameFile = String(sourceFrame + (step.sourceOffset ?? 0)).padStart(5, "0");
   const active = step.words.findIndex(word => time >= word.startMs && time < word.endMs);
   const recent = step.words.reduce((last, word, i) => time >= word.startMs ? i : last, 0);
   const first = Math.floor((active < 0 ? recent : active) / (tall ? 5 : 7)) * (tall ? 5 : 7);
   const showCaption = step.words.length > 0 && time <= step.words.at(-1)!.endMs + 500;
   return <AbsoluteFill style={{ background: "radial-gradient(ellipse at 50% 28%, " + color + "66, #0c1424 68%)", overflow: "hidden", color: "#fff", fontFamily: "Arial" }}>
     <div style={{ position: "absolute", left: (width - windowWidth) / 2, top: tall ? height * .13 : height * .025, width: windowWidth }}>
-      <div style={{ color: "#aebbd1", letterSpacing: 4, textTransform: "uppercase", fontSize: tall ? 26 : 20, marginBottom: 10, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{title}</div>
+      <div style={{ color: "#aebbd1", letterSpacing: 4, textTransform: "uppercase", fontSize: tall ? 26 : 20, marginBottom: 10, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{closing && frame > step.frames - FPS ? closing : title}</div>
       <div style={{ fontSize: tall ? 47 : 42, fontWeight: 800, lineHeight: 1.07, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{step.label || "Step " + (index + 1)}</div>
     </div>
     <div style={{ position: "absolute", left: (width - windowWidth) / 2, top: windowTop, width: windowWidth, borderRadius: 18, overflow: "hidden", background: "#e7edf5", boxShadow: "0 25px 70px #02061799" }}>
@@ -43,8 +42,9 @@ function Scene({ step, index, color, host, title }: { step: VideoStep; index: nu
         <span style={{ color: "#c2cee0", marginLeft: 10, fontSize: 16 }}>{host}</span>
       </div>
       <div style={{ position: "relative", width: windowWidth, height: windowHeight, overflow: "hidden" }}>
-        <Img src={staticFile(step.frameDirectory + "/" + frameFile + ".jpg")} style={{ display: "block", width: "100%", height: "100%" }} />
-        {box && <div style={{ position: "absolute", opacity: emphasis, left: box.x / WIDTH * 100 + "%", top: box.y / HEIGHT * 100 + "%", width: box.width / WIDTH * 100 + "%", height: box.height / HEIGHT * 100 + "%", outline: "4px solid " + color, borderRadius: 7, boxShadow: "0 0 0 2px #fff, 0 0 25px " + color }} />}
+        {step.playback ? <RecreatedBrowser playback={step.playback} frames={step.frames} width={windowWidth} color={color} /> :
+          <Img src={staticFile(step.frameDirectory + "/" + frameFile + ".jpg")} style={{ display: "block", width: "100%", height: "100%" }} />}
+        {!step.playback && box && <div style={{ position: "absolute", opacity: emphasis, left: box.x / WIDTH * 100 + "%", top: box.y / HEIGHT * 100 + "%", width: box.width / WIDTH * 100 + "%", height: box.height / HEIGHT * 100 + "%", outline: "4px solid " + color, borderRadius: 7, boxShadow: "0 0 0 2px #fff, 0 0 25px " + color }} />}
       </div>
     </div>
     {showCaption && <div style={{ position: "absolute", top: windowTop + windowHeight + (tall ? 84 : 55), left: (width - windowWidth) / 2, width: windowWidth, boxSizing: "border-box", borderLeft: "6px solid " + color, background: "#1b2940", color: "#fff", padding: "15px 25px", borderRadius: 12, fontSize: tall ? 48 : 39, fontWeight: 700, whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>
@@ -58,13 +58,13 @@ export function WalkthroughVideo({ steps, color, logo, corner, intro, outro, hos
   let offset = cardFrames;
   const title = intro || host;
   return <AbsoluteFill>
-    <Sequence durationInFrames={cardFrames}><Card title={title} color={color} host={host} /></Sequence>
+    {cardFrames > 0 && <Sequence durationInFrames={cardFrames}><Card title={title} color={color} host={host} /></Sequence>}
     {steps.map((step, index) => {
       const from = offset;
       offset += step.frames;
-      return <Sequence key={step.frameDirectory} from={from} durationInFrames={step.frames}><Scene step={step} index={index} color={color} host={host} title={title} /></Sequence>;
+      return <Sequence key={from} from={from} durationInFrames={step.frames}><Scene step={step} index={index} color={color} host={host} title={title} closing={cardFrames === 0 && index === steps.length - 1 ? outro : undefined} /></Sequence>;
     })}
-    <Sequence from={offset} durationInFrames={cardFrames}><Card title={outro || "Thanks for watching"} color={color} host={host} /></Sequence>
+    {cardFrames > 0 && <Sequence from={offset} durationInFrames={cardFrames}><Card title={outro || "Thanks for watching"} color={color} host={host} /></Sequence>}
     {logo && <Img src={staticFile(logo)} style={{ position: "absolute", maxWidth: 150, maxHeight: 68, objectFit: "contain", [corner.startsWith("top") ? "top" : "bottom"]: 24, [corner.endsWith("left") ? "left" : "right"]: 26 }} />}
   </AbsoluteFill>;
 }

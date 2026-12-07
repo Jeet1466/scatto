@@ -8,6 +8,9 @@ import { db } from "../lib/db";
 import { unseal } from "../lib/crypto";
 import { openBrowserPanel } from "./browser-panel";
 import { readTargetSeconds } from "../lib/job-settings";
+import { createHash } from "node:crypto";
+import { captureScene } from "./scene-capture";
+import type { BrowserScene } from "../lib/browser-scene";
 import { describeRecording } from "./guided-narration";
 import { GUIDED_LIMIT_MS, GUIDED_RECORDING_STATUS, GUIDED_STYLE, HEIGHT, WIDTH, type Box, type Step, type RecordedAction } from "../lib/video";
 
@@ -128,15 +131,45 @@ async function recordGuided(job: Job, dir: string, signal?: AbortSignal) {
   const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_EXECUTABLE || undefined });
   const unbind = closeOnCancel(browser, signal);
   let closePanel: (() => Promise<void>) | undefined;
+  let sceneTimer: ReturnType<typeof setTimeout> | undefined;
   try {
-    const context = await browser.newContext({ viewport, storageState: auth?.path, recordVideo: { dir, size: viewport } });
+    const context = await browser.newContext({ viewport, storageState: auth?.path });
     const page = await context.newPage();
-    const video = page.video()!;
     const clock = performance.now();
     await page.goto(auth?.landing ?? job.url, { waitUntil: "domcontentloaded", timeout: 30000 });
     const startMs = Math.round(performance.now() - clock);
     const actions: RecordedAction[] = [];
-    closePanel = await openBrowserPanel(page, dir, { now: () => Math.round(performance.now() - clock), actions });
+    const states: BrowserScene[] = [];
+    const now = () => Math.round(performance.now() - clock);
+    let fingerprint = "";
+    let lastPage = page;
+    let queue = Promise.resolve();
+    const saveState = async (visible: Page, atMs: number) => {
+      if (visible.isClosed()) return;
+      const bytes = await captureScene(visible);
+      const signature = createHash("sha256").update(bytes).digest("hex");
+      if (signature === fingerprint) return;
+      const index = Math.min(states.length, 95);
+      const imageFile = "scene-" + index + ".png";
+      await writeFile(join(dir, imageFile), bytes);
+      states.splice(index, 1, { atMs, imageFile });
+      fingerprint = signature;
+    };
+    const observe = (visible: Page) => {
+      lastPage = visible;
+      queue = queue.then(() => saveState(visible, now())).catch(() => {});
+      return queue;
+    };
+    await saveState(page, startMs);
+    if (!states.length) throw new Error("Scatto could not capture the browser screen.");
+    closePanel = await openBrowserPanel(page, dir, {
+      now, actions, observe,
+      schedule: visible => {
+        lastPage = visible;
+        clearTimeout(sceneTimer);
+        sceneTimer = setTimeout(() => { void observe(visible); }, 220);
+      },
+    });
     await db.job.updateMany({ where: { id: job.id, status: { not: "Cancelled" } }, data: { status: GUIDED_RECORDING_STATUS, credentials: null, manualReady: false } });
     while (!page.isClosed() && performance.now() - clock - startMs < GUIDED_LIMIT_MS) {
       const { manualReady } = await db.job.findUniqueOrThrow({ where: { id: job.id }, select: { manualReady: true } });
@@ -146,14 +179,16 @@ async function recordGuided(job: Job, dir: string, signal?: AbortSignal) {
     signal?.throwIfAborted();
     await closePanel();
     closePanel = undefined;
-    const endMs = Math.round(performance.now() - clock);
+    clearTimeout(sceneTimer);
+    await observe(lastPage);
+    const endMs = now() + 240;
     await context.close();
-    await rename(await video.path(), join(dir, "capture.webm"));
+    await writeFile(join(dir, "scene-states.json"), JSON.stringify(states));
     if (endMs - startMs < 900) throw new Error("Record at least one second before finishing.");
     await db.job.updateMany({ where: { id: job.id, status: GUIDED_RECORDING_STATUS }, data: { status: "Generating Voiceover" } });
     const steps = await describeRecording(job, actions, startMs, endMs, signal, await readTargetSeconds(dir));
     await writeFile(join(dir, "timeline.json"), JSON.stringify(steps, null, 2));
-  } finally { unbind(); await closePanel?.(); await browser.close(); }
+  } finally { clearTimeout(sceneTimer); unbind(); await closePanel?.(); await browser.close(); }
 }
 
 export async function recordBrowser(job: Job, dir: string, signal?: AbortSignal) {

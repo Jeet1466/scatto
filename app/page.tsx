@@ -19,6 +19,8 @@ export default function Dashboard() {
   const [auth, setAuth] = useState("none");
   const [busy, setBusy] = useState(false);
   const [actionBusy, setActionBusy] = useState("");
+  const [transition, setTransition] = useState<{ id: string; status: string; message: string } | null>(null);
+  const [inputPending, setInputPending] = useState(false);
   const [deleting, setDeleting] = useState("");
   const [error, setError] = useState("");
   const [pollError, setPollError] = useState("");
@@ -54,6 +56,23 @@ export default function Dashboard() {
     else if (!libraryOpen && dialog?.open) dialog.close();
   }, [libraryOpen]);
 
+  const transitionStatus = jobs.find(job => job.id === transition?.id)?.status;
+  useEffect(() => {
+    if (!transition) return;
+    if (transitionStatus && transitionStatus !== transition.status) {
+      setTransition(null);
+      return;
+    }
+    const timer = setTimeout(() => {
+      setTransition(null);
+      setError("Scatto is still waiting for the browser. Check the status or try the button again.");
+    }, 15_000);
+    return () => clearTimeout(timer);
+  }, [transitionStatus, transition]);
+
+  useEffect(() => { setInputPending(false); }, [current?.id, current?.status]);
+  const waiting = transition?.id === current?.id ? transition?.message : undefined;
+
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setBusy(true);
@@ -76,8 +95,12 @@ export default function Dashboard() {
     try {
       const response = await fetch("/api/jobs/" + id + "/" + action, { method: "POST" });
       if (!response.ok) throw new Error("The video state has changed. Check the latest status.");
-      const status = action === "cancel" ? "Cancelled" : "Recording Browser";
-      setJobs(previous => previous.map(job => job.id === id ? { ...job, status } : job));
+      if (action === "cancel") {
+        setTransition(null);
+        setJobs(previous => previous.map(job => job.id === id ? { ...job, status: "Cancelled" } : job));
+      } else {
+        setTransition({ id, status: current.status, message: action === "login" ? "Saving sign-in and opening the recording…" : "Saving the recording and preparing the voiceover…" });
+      }
     } catch (problem) { setError(problem instanceof Error ? problem.message : "Could not update the video."); }
     finally { setActionBusy(""); }
   }
@@ -124,12 +147,15 @@ export default function Dashboard() {
           <div><h2>{current.status === "Waiting for Login" ? "Sign in to your app" : "Record your walkthrough"}</h2>{current.status === GUIDED_RECORDING_STATUS && <p className="muted">Record for up to five minutes.</p>}</div>
           <div className="interactive-actions">
             <button className="quiet-button" disabled={Boolean(actionBusy)} onClick={() => act("cancel")}>Cancel video</button>
-            <button className="primary" disabled={Boolean(actionBusy)} onClick={() => act(current.status === "Waiting for Login" ? "login" : "recording")}>
-              {current.status === "Waiting for Login" ? "Done signing in" : "Finish recording"}
+            <button className="primary" disabled={Boolean(actionBusy || waiting || inputPending)} onClick={() => act(current.status === "Waiting for Login" ? "login" : "recording")}>
+              {actionBusy === "login" || (waiting && current.status === "Waiting for Login") ? "Saving sign-in…" :
+                actionBusy === "recording" || waiting ? "Finishing recording…" :
+                current.status === "Waiting for Login" ? "Done signing in" : "Finish recording"}
             </button>
           </div>
         </div>
-        <BrowserPanel key={current.id + current.status} id={current.id} />
+        {waiting ? <p className="action" role="status">{waiting}</p> :
+          <BrowserPanel key={current.id + current.status} id={current.id} onInputPending={setInputPending} />}
       </section>}
       <div className="workspace simple-workspace" style={interactive ? { marginTop: 24 } : undefined}>
         <form key={formVersion} className="panel form" onSubmit={submit}>
@@ -148,10 +174,10 @@ export default function Dashboard() {
               <option value="auto">Use email and password</option>
             </select></label>
             <div className="two" style={auth === "auto" ? undefined : { display: "none" }}><label>Email<input name="email" type="email" autoComplete="off" required={auth === "auto"} disabled={auth !== "auto"} /></label><label>Password<input name="password" type="password" autoComplete="new-password" required={auth === "auto"} disabled={auth !== "auto"} /></label></div>
-            <label>Target duration <span className="muted">(optional)</span><input name="targetDuration" placeholder="e.g. 1:00 or 60 seconds" maxLength={40} /></label>
+            <label>Target duration <span className="muted">(optional)</span><input name="targetDuration" placeholder="e.g. 1:00 or 60 seconds" maxLength={40} /><small className="muted">Guided scenes are timed to this length.</small></label>
             <label>Video title <span className="muted">(optional)</span><input name="intro" maxLength={120} placeholder="Appointment Booking" /></label>
             <label>{guided ? "Narration direction (optional)" : "What should the video show?"}<textarea name="description" rows={3} maxLength={2500} required={!guided} placeholder={guided ? "Explain how to book an appointment. Mention that notes are optional." : "Open the Dashboard, then show the booking form."} /></label>
-            {guided && <p className="muted">Scatto trims idle gaps and highlights your recorded actions. With Gemini configured, control labels, headings, and your direction are sent to Gemini.</p>}
+            {guided && <p className="muted">Scatto edits real browser snapshots and animates your actions for the final video. With Gemini configured, control labels, headings, and your direction are sent to Gemini.</p>}
             <details className="video-options"><summary>Video options</summary><div className="fields">
 
               <div className="two"><label>Title color<input name="color" type="color" defaultValue="#145DA0" /></label><label>Closing title<input name="outro" maxLength={120} placeholder="Thanks for watching" /></label></div>

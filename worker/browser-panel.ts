@@ -5,7 +5,7 @@ import { join } from "node:path";
 import type { Page } from "playwright";
 import { WIDTH, HEIGHT, type RecordedAction } from "../lib/video";
 
-export async function openBrowserPanel(original: Page, dir: string, capture?: { now: () => number; actions: RecordedAction[] }) {
+export async function openBrowserPanel(original: Page, dir: string, capture?: { now: () => number; actions: RecordedAction[]; observe: (page: Page) => Promise<void>; schedule: (page: Page) => void }) {
   const token = randomBytes(32).toString("hex");
   const path = join(dir, "browser-panel.json");
   let busy = false;
@@ -44,6 +44,8 @@ export async function openBrowserPanel(original: Page, dir: string, capture?: { 
             : { x: bounds.x, y: bounds.y, width: bounds.width, height: bounds.height };
           return { label: !label || /@|\d{5}|password|secret|token|card number/i.test(label) ? "On-screen control" : label, kind: field ? "field" : "click", box };
         }, { x, y }).catch(() => null) : null;
+
+        if (capture) await capture.observe(page);
         const atMs = capture?.now() ?? 0;
         await page.mouse.click(x, y);
         if (target && capture) {
@@ -71,6 +73,7 @@ export async function openBrowserPanel(original: Page, dir: string, capture?: { 
       } else if (input.type === "key" && /^(?:(?:Shift|Control)\+)?(?:Tab|Enter|Escape|Backspace|Delete|ArrowUp|ArrowDown|ArrowLeft|ArrowRight|Home|End|PageUp|PageDown|a)$/.test(input.key)) {
         await page.keyboard.press(input.key);
       } else { response.writeHead(400).end(); return; }
+      capture?.schedule(page);
       response.writeHead(204).end();
     } catch { response.writeHead(503).end(); }
     finally { busy = false; }

@@ -20,7 +20,7 @@ async def align(directory: Path):
                 try:
                     await edge_tts.Communicate(
                         step["narration"], os.getenv("EDGE_VOICE", "en-US-JennyNeural"),
-                        rate=os.getenv("EDGE_RATE", "-12%")
+                        rate=os.getenv("EDGE_RATE", "-8%")
                     ).save(str(directory / f"voice-{i}.mp3"))
                     return
                 except Exception:

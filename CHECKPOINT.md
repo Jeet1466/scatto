@@ -22,3 +22,11 @@ The backup contains code and documentation. It excludes .env, locally encrypted 
 TypeScript checks passed. Local fixture tests covered embedded sign-in and recording, cancellation, private concurrent exports, title-based download and deletion, the library sidebar, and exact 8- and 12-second outputs with audio. Some integration tests used simulated Gemini responses and cached sample audio. External staging access depends on the host network and its approved VPN, proxy, or firewall configuration.
 
 If an existing Scatto process reports a jobs API error after an update, restart it from your normal PowerShell and reload the browser.
+
+## Checkpoint 2
+
+Guided walkthroughs now use real PNGs from the recording browser for each edited scene. Fonts, icons, and page details remain as shown in the browser. Scatto animates the cursor and times the cuts and narration to the requested duration. Rendering uses saved snapshots and does not replay a click against the target app.
+
+This checkpoint also includes isolated browser sessions and two concurrent jobs, the right-side Library and title-based downloads, cancellation and in-page sign-in, improved recording button transitions, and a gentler voiceover with duration-aware script revision. Older jobs remain accessible through their existing export path.
+
+Browser snapshots are private local job artifacts and are excluded from the GitHub backup.

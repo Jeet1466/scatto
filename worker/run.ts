@@ -9,6 +9,8 @@ import { working, output } from "../lib/paths";
 import { recordBrowser } from "./agent";
 import { renderVideo } from "./render";
 import { execute } from "./process";
+import { reviseTimedNarration } from "./guided-narration";
+import { readTargetSeconds } from "../lib/job-settings";
 import { ACTIVE_JOB_STATUSES } from "../lib/video";
 
 async function processJob(job: Job) {
@@ -33,7 +35,10 @@ async function processJob(job: Job) {
     const python = process.env.PYTHON_BIN || (existsSync(localPython) ? localPython : "python");
     await recordBrowser(job, dir, cancellation.signal);
     await stage("Generating Voiceover");
-    await execute(python, [join(process.cwd(), "worker", "tts_align.py"), dir], 20 * 60_000, cancellation.signal);
+    const synthesize = () => execute(python, [join(process.cwd(), "worker", "tts_align.py"), dir], 20 * 60_000, cancellation.signal);
+    await synthesize();
+    const target = await readTargetSeconds(dir);
+    if (target && await reviseTimedNarration(job, dir, target, cancellation.signal)) await synthesize();
     await stage("Rendering Video");
     await renderVideo(job, dir, cancellation.signal);
     await stage("Completed");

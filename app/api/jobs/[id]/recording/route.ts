@@ -10,7 +10,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   const { id } = await params;
   if (!validId(id)) return new Response(null, { status: 404 });
   const updated = await db.job.updateMany({
-    where: { ...scope.where, id, style: GUIDED_STYLE, status: GUIDED_RECORDING_STATUS, manualReady: false },
+    where: { ...scope.where, id, style: GUIDED_STYLE, status: GUIDED_RECORDING_STATUS },
     data: { manualReady: true },
   });
   return new Response(null, { status: updated.count ? 204 : 409 });

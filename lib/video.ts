@@ -1,6 +1,6 @@
-import type { SceneRange } from "./pace";
+import type { ScenePlayback } from "./browser-scene";
 export type Box = { x: number; y: number; width: number; height: number };
-export type Highlight = { atMs: number; box: Box };
+export type Highlight = { atMs: number; box: Box; untilMs?: number; still?: string };
 export type RecordedAction = { atMs: number; box: Box; label: string; kind: string; nextHeading?: string };
 export type Step = {
   narration: string;
@@ -9,7 +9,7 @@ export type Step = {
   endMs: number;
   boundingBox: Box | null;
   highlights?: Highlight[];
-  keptRanges?: SceneRange[];
+  keptRanges?: { startMs: number; endMs: number }[];
 };
 export type AlignedStep = Step & {
   freezeHoldMs: number;
@@ -22,7 +22,7 @@ export const GUIDED_STYLE = "Guided Walkthrough";
 export const GUIDED_RECORDING_STATUS = "Recording Walkthrough";
 export const DELETABLE_JOB_STATUSES = ["Completed", "Failed", "Cancelled"];
 export const ACTIVE_JOB_STATUSES = ["Recording Browser", "Waiting for Login", GUIDED_RECORDING_STATUS, "Generating Voiceover", "Rendering Video"];
-export const FPS = 30;
+export const FPS = 25;
 export const WIDTH = 1920;
 export const HEIGHT = 1080;
 export const TITLE_FRAMES = FPS * 3;
@@ -38,7 +38,7 @@ export function browserWindowWidth(width: number, height: number) {
 export function isVideoFormat(value: string): value is VideoFormat {
   return Object.hasOwn(VIDEO_FORMATS, value);
 }
-export type VideoStep = Pick<AlignedStep, "boundingBox" | "audio" | "words" | "label" | "highlights"> & { frames: number; sourceFrames: number; visualFrames?: number; frameDirectory: string };
+export type VideoStep = Pick<AlignedStep, "boundingBox" | "audio" | "words" | "label" | "highlights"> & { frames: number; sourceFrames: number; sourceOffset?: number; frameDirectory: string; playback?: ScenePlayback };
 export type VideoProps = {
   steps: VideoStep[];
   cardFrames?: number;

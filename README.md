@@ -23,7 +23,7 @@ Use a [Gemini project with billing disabled](https://ai.google.dev/gemini-api/do
 
 The recording agent works best on a demo account with clear accessible labels and same-origin navigation. It fills common text fields and selects with Faker.js and does not autonomously submit forms. Put real side-effecting workflows behind demo-only controls and use accounts and apps you are authorized to record. Visible labels and the video brief go to Gemini. Narration text goes to Edge TTS. Job inputs, recordings, and storage states are private local working files under `.clipflow` and `prisma`. Scatto binds to localhost by default. If you want to remove a saved session, delete the job’s `storageState.json` after completion.
 
-For a workflow whose exact clicks and confirmation screen matter, select **Record my steps**. Perform the steps in the embedded browser and click **Finish recording** when the final screen is visible. The browser records for up to five minutes. Enter a **Target duration** (8 seconds to 10 minutes) for the final MP4, including title cards. Scatto also understands explicit duration requests in the description, such as “Make this 90 seconds.” The field takes precedence. Short sections play at the recorded speed, very long pauses are shortened slightly, and the final screen holds for two extra seconds before the closing title. Scatto records click locations and control labels, cuts idle gaps, and aligns generated voiceover with the remaining footage. Downloads use the video title. Use the trash button in the library to delete a finished, failed, or cancelled video and its local files. Optional narration direction guides Gemini when configured. Choose landscape, vertical, or square to place the app recording in a window with captions underneath. Use **Cancel video** to stop an active job. Use a demo account for bookings and payments.
+Select **Record my steps** to capture interactions and the visible state of the page in the embedded browser. Scatto uses real browser snapshots with edited timing and animates the cursor and transitions without repeating actions on the live app. The recording can run for up to five minutes. A target duration controls the edited MP4. Older jobs and AI capture still use a saved browser recording. Snapshots preserve the visible app, including loaded fonts and images. Continuous motion between snapshots is represented by the edited transitions. Use demo data for private records and transactions.
 
 ## Verification
 
@@ -31,7 +31,7 @@ Run `npx tsc --noEmit` and `npm run build`. FFmpeg trims each browser segment an
 
 To use an installed Chrome or Chromium, set CHROMIUM_EXECUTABLE to its absolute executable path before setup. Setup will install only the Playwright recording helper.
 
-Optional environment settings include `PYTHON_BIN`, `FFMPEG_BIN`, `FFPROBE_BIN`, `WHISPER_MODEL` (defaults to `base.en`), and `EDGE_VOICE` (defaults to `en-US-JennyNeural`). Set `EDGE_RATE` to change the voiceover speed (defaults to `-12%`).
+Optional environment settings include `PYTHON_BIN`, `FFMPEG_BIN`, `FFPROBE_BIN`, `WHISPER_MODEL` (defaults to `base.en`), and `EDGE_VOICE` (defaults to `en-US-JennyNeural`). Set `EDGE_RATE` to change the voiceover speed (defaults to `-8%`).
 
 ## Share Scatto on your network
 

@@ -25,11 +25,11 @@ export function footageMs(step: Step) {
   return step.keptRanges?.reduce((total, range) => total + range.endMs - range.startMs, 0) ?? step.endMs - step.startMs;
 }
 
-export function planDuration(steps: Step[], seconds: number) {
+export function planDuration(steps: Step[], seconds: number, narrated = false, weightsOverride?: number[]) {
   const totalFrames = Math.round(seconds * FPS);
-  const cardFrames = Math.min(TITLE_FRAMES, Math.round(totalFrames * .1));
+  const cardFrames = narrated ? 0 : Math.min(TITLE_FRAMES, Math.round(totalFrames * .1));
   const content = totalFrames - 2 * cardFrames;
-  const weights = steps.map(step => Math.sqrt(Math.max(800, footageMs(step))));
+  const weights = weightsOverride ?? steps.map(step => Math.sqrt(Math.max(800, footageMs(step))));
   const sum = weights.reduce((a, b) => a + b, 0);
   const minimum = Math.min(FPS, Math.floor(content / steps.length));
   const available = content - minimum * steps.length;
