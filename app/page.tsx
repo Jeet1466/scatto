@@ -193,8 +193,7 @@ export default function Dashboard() {
             <div className="two">
               <label>Capture mode<select name="style" value={style} onChange={e => setStyle(e.target.value)}>
                 <option value={GUIDED_STYLE}>Record my steps</option>
-                <option value="Feature Walkthrough">AI walkthrough</option>
-                <option value="Marketing Promo">AI marketing promo</option>
+                <option value="Feature Walkthrough">Browser Agent Automation</option>
               </select></label>
               <label>Sign-in<select name="auth" value={auth} onChange={e => setAuth(e.target.value)}>
                 <option value="none">No sign-in needed</option>
